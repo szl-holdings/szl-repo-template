@@ -17,7 +17,7 @@ Guards (each returns PASS or FAIL):
     limitations   The root README has a limitations heading (Limitations, Known issues, Caveats,
                   Non-goals, Threats to validity, What this is/does not) with a non-empty body.
     boundary      The root README has a heading containing "data boundary" whose body matches the
-                  estate's class-matched DISCLAIM pattern (gh_audit.py v3), e.g. "not a clinical tool".
+                  direct declaration grammar, e.g. "This repository is not a clinical tool."
     lockfile      Every dependency manifest (pyproject.toml, requirements*.txt, package.json,
                   Cargo.toml, go.mod) has a lockfile for its ecosystem in its own or an ancestor
                   directory (go.sum: same directory), or pins every dependency exactly, or declares
@@ -49,11 +49,18 @@ PASS, FAIL = "PASS", "FAIL"
 # The token is assembled so this file never contains it literally.
 PLACEHOLDER_TOKEN = "[[" + "FILL"
 
-# Copied verbatim from gh_audit.py (SZL estate audit), so a boundary that passes here also
-# counts as a README disclaimer there.
-# Class-matched non-clinical statement (gh_audit.py v3, 2026-10-21). "metaphor" explains anatomical names and is
-# deliberately absent: it never states a data boundary.
-DISCLAIM = re.compile(r"non[- ]?clinical|not (a |for )?(clinical|medical)|no (phi|patient)|synthetic[- ]only|not a medical", re.I)
+# Match a direct policy declaration, not a keyword in an UNKNOWN statement.
+# The supported grammar is intentionally conservative; it is not a semantic
+# or runtime data-handling verifier.
+BOUNDARY_SUBJECT = r"(?:this(?: repository| project| software| package| tool| system| service| application| library| artifact| codebase)?|the (?:repository| project| software| package| tool| system| service| application| library| artifact| codebase)|it)"
+BOUNDARY_KIND = r"(?:tool|software|project|repository|package|system|service|application|library|artifact|codebase)"
+BOUNDARY_DECLARATIONS = (
+    re.compile(BOUNDARY_SUBJECT + r" is (?:an? )?non[- ]clinical(?: " + BOUNDARY_KIND + r")?", re.I),
+    re.compile(BOUNDARY_SUBJECT + r" is not (?:an? |for )?(?:clinical|medical)(?: " + BOUNDARY_KIND + r")?", re.I),
+    re.compile(r"no (?:phi|patient data|clinical records)(?:(?:,? or |,? and |, )(?:phi|patient data|clinical records))* (?:is|are) (?:accepted|allowed|permitted|processed|stored)", re.I),
+    re.compile(BOUNDARY_SUBJECT + r" (?:uses|accepts|processes) (?:only synthetic data|synthetic data only)", re.I),
+    re.compile(BOUNDARY_SUBJECT + r" is synthetic[- ]only", re.I),
+)
 LIMIT_HEADING = re.compile(r"limitation|known issue|caveat|non-goal|threats to validity|what (this|it) (is|does) not", re.I)
 BOUNDARY_HEADING = re.compile(r"\bdata boundary\b", re.I)
 
@@ -494,10 +501,15 @@ def guard_boundary(root):
     if not bodies:
         return FAIL, f"{name} has no 'Scope and data boundary' heading"
     for title, body in bodies:
-        m = DISCLAIM.search(" ".join(body.split()))
-        if m:
-            return PASS, f"{name}: {title!r} states {m.group(0)!r}"
-    return FAIL, f"{name}: the data-boundary section has no non-clinical statement (DISCLAIM pattern)"
+        body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+        lines = [line for line in body.splitlines() if not line.lstrip().startswith(">")]
+        normalized = " ".join(" ".join(lines).split())
+        normalized = normalized.replace("**", "").replace("__", "")
+        for sentence in re.split(r"(?<=[.!?])\s+", normalized):
+            candidate = sentence.strip().rstrip(".!?").strip()
+            if any(pattern.fullmatch(candidate) for pattern in BOUNDARY_DECLARATIONS):
+                return PASS, f"{name}: {title!r} declares {candidate!r}"
+    return FAIL, f"{name}: no direct data-boundary declaration; UNKNOWN or quoted mentions are not policy"
 
 
 def _norm(name):

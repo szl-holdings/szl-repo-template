@@ -276,6 +276,39 @@ class BoundaryGuard(Fixture):
         self.assertGuard("boundary", "FAIL", 1)
 
 
+    def test_unknown_or_reported_policy_does_not_pass(self):
+        original = "This repository is not a clinical tool. It uses synthetic data only and must never receive patient data."
+        for text in (
+            "Whether this repository is non-clinical or accepts PHI is UNKNOWN.",
+            "The excerpt does not state that the repository is not a clinical tool.",
+            "Clinical scope is UNKNOWN; no non-clinical designation is stated.",
+            'The phrase "This repository is not a clinical tool." is only an example.',
+            "> This repository is not a clinical tool.",
+            "<!-- This repository is not a clinical tool. -->",
+            "This repository is non-clinical only if the operator chooses it.",
+            "The repository may be non-clinical.",
+            "SyntheticWorld is synthetic-only implementation data, not a repository boundary.",
+        ):
+            with self.subTest(text=text):
+                self.complete()
+                self.write("README.md", README.replace(original, text))
+                self.assertGuard("boundary", "FAIL", 1)
+
+    def test_direct_policy_declarations_pass(self):
+        original = "This repository is not a clinical tool. It uses synthetic data only and must never receive patient data."
+        for text in (
+            "This repository is not a clinical tool.",
+            "This is a non-clinical tool.",
+            "This project is **non-clinical software**.",
+            "No PHI or patient data are accepted.",
+            "This repository uses only synthetic data.",
+        ):
+            with self.subTest(text=text):
+                self.complete()
+                self.write("README.md", README.replace(original, text))
+                self.assertGuard("boundary", "PASS", 0)
+
+
 class LockfileGuard(Fixture):
     def test_pyproject_without_lock_fails(self):
         self.complete(); self.remove("uv.lock"); self.remove("requirements.txt")

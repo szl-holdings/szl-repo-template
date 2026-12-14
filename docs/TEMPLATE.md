@@ -4,7 +4,10 @@
 2. Replace every placeholder of the form `[[FILL: ...]]` in `README.md` and `CITATION.cff`.
    The check searches `README*`, `CITATION.cff` and `LICENSE*` at the root for the opening `[[FILL`.
 3. Keep or adapt the "Scope and data boundary" section. It must keep a non-clinical statement that
-   matches the estate DISCLAIM pattern (for example "not a clinical tool" or "non-clinical").
+   uses a direct, standalone declaration, for example "This repository is not a clinical tool."
+   or "This project is non-clinical software." A statement such as "whether it is
+   non-clinical is UNKNOWN" or a quoted example is not a declared policy.
+   This is a conservative text contract, not proof of runtime data handling.
    The word "metaphor" does not count as a data boundary.
    If the repository might touch clinical or patient data, stop and ask the owner first.
 4. Keep the Limitations section and give it real content.
